@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>탑소닉 영업 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:        #f5f6fa;
+  --surface:   #ffffff;
+  --surface2:  #f9fafb;
+  --border:    #e8eaf0;
+  --border2:   #d4d8e8;
+  --text:      #1a1d2e;
+  --text2:     #4a5068;
+  --muted:     #9098b4;
+  --accent:    #e8380d;
+  --gold:      #e8a010;
+  --teal:      #0aaa8a;
+  --indigo:    #5548e0;
+  --rose:      #d4476a;
+  --orange:    #f07030;
+  --shadow-sm: 0 1px 4px rgba(26,29,46,.06);
+  --shadow-md: 0 4px 16px rgba(26,29,46,.08);
+  --shadow-lg: 0 12px 40px rgba(26,29,46,.12);
+  --radius:    14px;
+}
+body { background:var(--bg); color:var(--text); font-family:'Noto Sans KR',sans-serif; font-size:14px; line-height:1.6; }
+.shell { display:flex; min-height:100vh; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width:230px; flex-shrink:0; background:var(--surface);
+  border-right:1px solid var(--border); display:flex; flex-direction:column;
+  position:sticky; top:0; height:100vh; overflow-y:auto;
+}
+.logo-area {
+  padding:24px 20px 20px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:12px;
+}
+.logo-mark {
+  width:38px; height:38px; border-radius:10px;
+  background:linear-gradient(135deg,#e8380d,#e8a010);
+  display:flex; align-items:center; justify-content:center;
+  font-size:17px; font-weight:900; color:#fff;
+  box-shadow:0 4px 12px rgba(232,56,13,.25); flex-shrink:0;
+}
+.logo-text { font-size:15px; font-weight:800; color:var(--text); }
+.logo-sub  { font-size:10px; color:var(--muted); margin-top:1px; }
+.nav-section { padding:16px 12px 8px; }
+.nav-label { font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:1px; padding:0 8px; margin-bottom:4px; }
+.nav-item {
+  display:flex; align-items:center; gap:10px;
+  padding:9px 10px; border-radius:9px; cursor:pointer;
+  color:var(--text2); font-size:13px; font-weight:500;
+  transition:all .15s; margin-bottom:2px; user-select:none;
+}
+.nav-item:hover  { background:var(--bg); color:var(--text); }
+.nav-item.active { background:linear-gradient(135deg,rgba(232,56,13,.08),rgba(232,160,16,.08)); color:var(--accent); font-weight:700; }
+.nav-icon { font-size:15px; width:20px; text-align:center; flex-shrink:0; }
+.sidebar-bottom {
+  margin-top:auto; padding:16px 20px;
+  border-top:1px solid var(--border); font-size:10px; color:var(--muted); line-height:1.7;
+}
+
+/* ── MAIN ── */
+.main { flex:1; padding:32px 36px; overflow-y:auto; min-width:0; }
+.view { display:none; animation:fadein .2s; }
+.view.active { display:block; }
+@keyframes fadein { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+/* ── PAGE HEADER ── */
+.page-hd { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:12px; }
+.page-title { font-size:22px; font-weight:800; color:var(--text); letter-spacing:-.5px; }
+.page-sub   { font-size:12px; color:var(--muted); margin-top:3px; }
+
+/* ── KPI ── */
+.kpi-row { display:flex; gap:14px; margin-bottom:24px; flex-wrap:wrap; }
+.kpi {
+  flex:1; min-width:140px; background:var(--surface);
+  border-radius:var(--radius); padding:20px 22px;
+  box-shadow:var(--shadow-sm); border:1px solid var(--border); border-top:3px solid;
+  position:relative; overflow:hidden; transition:box-shadow .2s;
+}
+.kpi:hover { box-shadow:var(--shadow-md); }
+.kpi::after {
+  content:''; position:absolute; right:-14px; top:-14px;
+  width:80px; height:80px; border-radius:50%; background:currentColor; opacity:.05;
+}
+.kpi-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:10px; }
+.kpi-value { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; letter-spacing:-1.5px; }
+.kpi-sub   { font-size:11px; color:var(--muted); margin-top:5px; }
+.kpi-badge { display:inline-flex; align-items:center; gap:3px; margin-top:8px; font-size:10px; font-weight:700; border-radius:20px; padding:2px 9px; }
+
+/* ── PANEL ── */
+.panel {
+  background:var(--surface); border-radius:var(--radius);
+  border:1px solid var(--border); box-shadow:var(--shadow-sm);
+  padding:22px 24px; margin-bottom:20px; transition:box-shadow .2s;
+}
+.panel:hover { box-shadow:var(--shadow-md); }
+.panel-hd { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:20px; }
+.panel-title { font-size:14px; font-weight:700; color:var(--text); }
+.panel-sub   { font-size:11px; color:var(--muted); margin-top:2px; }
+
+/* ── CHART TABS ── */
+.chart-tabs { display:flex; gap:4px; margin-bottom:20px; flex-wrap:wrap; }
+.tab-btn {
+  padding:7px 16px; border-radius:8px; border:1px solid var(--border);
+  background:var(--surface); cursor:pointer;
+  font-family:inherit; font-size:12px; font-weight:600; color:var(--text2); transition:all .15s;
+}
+.tab-btn:hover  { border-color:var(--accent); color:var(--accent); }
+.tab-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); box-shadow:0 2px 8px rgba(232,56,13,.25); }
+
+/* ── TABLE ── */
+.data-panel { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); box-shadow:var(--shadow-sm); overflow:hidden; margin-bottom:20px; }
+.data-panel-hd { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:var(--surface2); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  background:var(--surface2); color:var(--muted); font-size:10px;
+  text-transform:uppercase; letter-spacing:.8px;
+  padding:10px 14px; text-align:left; font-weight:700;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+/* channel group header */
+thead th.ch-group {
+  text-align:center; background:var(--bg);
+  border-left:2px solid var(--border2);
+  font-size:9px; letter-spacing:.5px; padding:6px 14px;
+}
+tbody tr { border-bottom:1px solid var(--border); transition:background .1s; }
+tbody tr:last-child { border:none; }
+tbody tr:hover { background:var(--bg); }
+tbody td { padding:11px 14px; color:var(--text); vertical-align:middle; }
+.num  { font-family:'DM Mono',monospace; font-size:12.5px; text-align:right; }
+.num-l { font-family:'DM Mono',monospace; font-size:12.5px; }
+.cell-group { border-left:2px solid var(--border); }
+
+/* ── BADGE ── */
+.badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:10px; font-weight:700; white-space:nowrap; }
+
+/* ── BUTTONS ── */
+.btn {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:9px 18px; border-radius:9px; border:none;
+  cursor:pointer; font-family:inherit; font-size:13px; font-weight:600;
+  transition:all .15s; user-select:none; white-space:nowrap;
+}
+.btn-primary   { background:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(232,56,13,.2); }
+.btn-primary:hover { filter:brightness(1.08); box-shadow:0 4px 14px rgba(232,56,13,.3); transform:translateY(-1px); }
+.btn-secondary { background:var(--surface); color:var(--text2); border:1px solid var(--border2); }
+.btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
+.btn-ghost { background:transparent; color:var(--muted); padding:6px 10px; border-radius:7px; border:none; }
+.btn-ghost:hover { background:var(--bg); color:var(--text); }
+.btn-ghost.del:hover { color:var(--rose); background:rgba(212,71,106,.07); }
+.btn-danger { background:rgba(212,71,106,.08); color:var(--rose); border:1px solid rgba(212,71,106,.2); }
+.btn-danger:hover { background:rgba(212,71,106,.14); }
+
+/* ── MODAL ── */
+.overlay { display:none; position:fixed; inset:0; background:rgba(26,29,46,.35); backdrop-filter:blur(6px); z-index:200; align-items:center; justify-content:center; }
+.overlay.open { display:flex; }
+.modal {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:30px; width:520px; max-width:95vw;
+  max-height:92vh; overflow-y:auto; box-shadow:var(--shadow-lg);
+  animation:modalin .22s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes modalin { from { opacity:0; transform:scale(.95) translateY(10px); } to { opacity:1; transform:none; } }
+.modal-title { font-size:18px; font-weight:800; color:var(--text); margin-bottom:4px; }
+.modal-sub   { font-size:12px; color:var(--muted); margin-bottom:24px; }
+.form-section {
+  font-size:11px; font-weight:700; color:var(--text2);
+  padding:14px 0 10px; border-top:1px solid var(--border); margin-top:8px;
+  display:flex; align-items:center; gap:7px;
+}
+.form-section:first-of-type { border-top:none; padding-top:0; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.form-grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+.form-group  { display:flex; flex-direction:column; gap:6px; }
+label { font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; }
+input[type=number], select {
+  background:var(--bg); border:1.5px solid var(--border);
+  border-radius:9px; padding:10px 14px; color:var(--text);
+  font-family:inherit; font-size:13px; outline:none;
+  transition:border .15s, box-shadow .15s; width:100%;
+}
+input[type=number]:focus, select:focus {
+  border-color:var(--accent); background:var(--surface);
+  box-shadow:0 0 0 3px rgba(232,56,13,.08);
+}
+input::placeholder { color:var(--muted); }
+.form-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:24px; }
+
+/* ── CHANNEL COLOR DOTS ── */
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* ── EMPTY ── */
+.empty { text-align:center; padding:56px 24px; }
+.empty-icon  { font-size:44px; margin-bottom:14px; }
+.empty-title { font-size:16px; font-weight:700; color:var(--text); margin-bottom:6px; }
+.empty-sub   { font-size:13px; color:var(--muted); }
+
+/* ── TOAST ── */
+#toast {
+  position:fixed; bottom:28px; right:28px; z-index:999;
+  background:var(--text); color:#fff; border-radius:12px; padding:12px 20px;
+  font-size:13px; font-weight:600; box-shadow:var(--shadow-lg);
+  transform:translateY(60px) scale(.95); opacity:0;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);
+}
+#toast.show { transform:translateY(0) scale(1); opacity:1; }
+
+/* ── MISC ── */
+.flex { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.row-actions { display:flex; gap:2px; }
+.text-muted { color:var(--muted); }
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+@media (max-width:768px) {
+  .sidebar { display:none; }
+  .main { padding:16px; }
+  .kpi { min-width:140px; }
+  .form-grid, .form-grid-3 { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="logo-area">
+    <div class="logo-mark">T</div>
+    <div>
+      <div class="logo-text">탑소닉</div>
+      <div class="logo-sub">영업 대시보드</div>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">메뉴</div>
+    <div class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span>대시보드</div>
+    <div class="nav-item" data-view="data"><span class="nav-icon">📋</span>데이터 관리</div>
+  </div>
+
+  <!-- Channel legend -->
+  <div class="nav-section" style="margin-top:8px">
+    <div class="nav-label">문의 채널</div>
+    <div style="padding:4px 8px;display:flex;flex-direction:column;gap:7px">
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)">
+        <span class="dot" style="background:#e8380d"></span> 전화 문의
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)">
+        <span class="dot" style="background:#f07030"></span> 소개·추가설치
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)">
+        <span class="dot" style="background:#e8a010"></span> 방문 상담
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)">
+        <span class="dot" style="background:#0aaa8a"></span> 홈페이지
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)">
+        <span class="dot" style="background:#5548e0"></span> 외식업 공제회
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-bottom">
+    데이터는 이 브라우저에 저장됩니다<br>(새로고침 후에도 유지됩니다)
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+
+  <!-- ════ DASHBOARD ════ -->
+  <div class="view active" id="view-dashboard">
+    <div class="page-hd">
+      <div>
+        <div class="page-title">영업 현황</div>
+        <div class="page-sub" id="dash-period">데이터를 불러오는 중...</div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddModal()">＋ &nbsp;데이터 추가</button>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-row">
+      <div class="kpi" style="border-top-color:var(--gold);color:var(--gold)">
+        <div class="kpi-label">누적 총 매출</div>
+        <div class="kpi-value" id="kpi-sales">—</div>
+        <div class="kpi-sub"  id="kpi-sales-sub"></div>
+      </div>
+      <div class="kpi" style="border-top-color:var(--teal);color:var(--teal)">
+        <div class="kpi-label">총 계약 건수</div>
+        <div class="kpi-value" id="kpi-contract">—</div>
+        <div class="kpi-sub"  id="kpi-contract-sub"></div>
+      </div>
+      <div class="kpi" style="border-top-color:var(--indigo);color:var(--indigo)">
+        <div class="kpi-label">평균 전환율</div>
+        <div class="kpi-value" id="kpi-rate">—</div>
+        <div class="kpi-sub">총문의 대비 계약</div>
+      </div>
+      <div class="kpi" style="border-top-color:var(--accent);color:var(--accent)">
+        <div class="kpi-label">최근 월 매출</div>
+        <div class="kpi-value" id="kpi-latest">—</div>
+        <div class="kpi-sub"  id="kpi-latest-sub"></div>
+        <div class="kpi-badge" id="kpi-latest-badge" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Chart tabs -->
+    <div class="chart-tabs">
+      <button class="tab-btn active" data-chart="sales">📈 매출 추이</button>
+      <button class="tab-btn" data-chart="inquiry">📞 문의 채널</button>
+      <button class="tab-btn" data-chart="rate">🎯 전환율</button>
+      <button class="tab-btn" data-chart="yoy">🔄 전년 동월</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd">
+        <div>
+          <div class="panel-title" id="chart-title">매출 추이</div>
+          <div class="panel-sub"  id="chart-sub">월별 매출액 변화</div>
+        </div>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="mainChart"></canvas></div>
+    </div>
+
+    <!-- Bottom row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="panel" id="donut-panel">
+        <div class="panel-hd">
+          <div>
+            <div class="panel-title">채널 구성</div>
+            <div class="panel-sub" id="donut-label">최근 월 기준</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+          <div style="position:relative;width:150px;height:150px;flex-shrink:0"><canvas id="donutChart"></canvas></div>
+          <div id="donut-legend" style="flex:1;min-width:140px"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <div>
+            <div class="panel-title">최근 현황</div>
+            <div class="panel-sub">최근 3개월 요약</div>
+          </div>
+        </div>
+        <div id="recent-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ DATA MANAGEMENT ════ -->
+  <div class="view" id="view-data">
+    <div class="page-hd">
+      <div>
+        <div class="page-title">데이터 관리</div>
+        <div class="page-sub">월별 영업 데이터를 추가·수정·삭제하세요</div>
+      </div>
+      <div class="flex">
+        <button class="btn btn-secondary" onclick="exportCSV()">⬇ CSV 저장</button>
+        <button class="btn btn-primary"   onclick="openAddModal()">＋ &nbsp;추가</button>
+      </div>
+    </div>
+    <div class="data-panel">
+      <div class="data-panel-hd">
+        <span id="data-count" style="font-size:12px;font-weight:600;color:var(--text2)">총 0건</span>
+        <button class="btn btn-danger" style="font-size:11px;padding:6px 12px" onclick="clearAll()">전체 삭제</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <!-- group row -->
+            <tr>
+              <th rowspan="2" style="vertical-align:middle">기간</th>
+              <th colspan="2" class="ch-group" style="color:var(--accent)">전화 문의</th>
+              <th colspan="3" class="ch-group" style="border-left:2px solid var(--border2);color:var(--gold)">방문 · 온라인 · 제휴</th>
+              <th rowspan="2" style="vertical-align:middle;text-align:center">총 문의</th>
+              <th rowspan="2" style="vertical-align:middle;text-align:center">계약</th>
+              <th rowspan="2" style="vertical-align:middle;text-align:center">전환율</th>
+              <th rowspan="2" style="vertical-align:middle;text-align:right">매출액</th>
+              <th rowspan="2"></th>
+            </tr>
+            <tr>
+              <th style="color:var(--accent)">전화</th>
+              <th style="color:var(--orange)">소개·추가설치</th>
+              <th class="cell-group" style="color:var(--gold)">방문상담</th>
+              <th style="color:var(--teal)">홈페이지</th>
+              <th style="color:var(--indigo)">외식공제회</th>
+            </tr>
+          </thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+        <div class="empty" id="data-empty" style="display:none">
+          <div class="empty-icon">📭</div>
+          <div class="empty-title">데이터가 없습니다</div>
+          <div class="empty-sub">+ 추가 버튼으로 월별 데이터를 입력하세요</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- ══ MODAL ══ -->
+<div class="overlay" id="overlay">
+<div class="modal">
+  <div class="modal-title" id="modal-title">데이터 추가</div>
+  <div class="modal-sub">월별 영업 실적을 입력하세요</div>
+
+  <!-- 기간 -->
+  <div class="form-section">📅 기간</div>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>년도 *</label>
+      <input type="number" id="f-year" placeholder="2026" min="2020" max="2040">
+    </div>
+    <div class="form-group">
+      <label>월 *</label>
+      <select id="f-month">
+        <option value="">선택</option>
+        <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+        <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+        <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+        <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 전화 문의 -->
+  <div class="form-section">
+    <span class="dot" style="background:#e8380d"></span>
+    전화 문의
+  </div>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>전화 문의</label>
+      <input type="number" id="f-tel" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>소개 · 추가설치</label>
+      <input type="number" id="f-intro" placeholder="0" min="0">
+    </div>
+  </div>
+
+  <!-- 방문·온라인·제휴 -->
+  <div class="form-section">
+    <span class="dot" style="background:#e8a010"></span>
+    방문 · 온라인 · 제휴
+  </div>
+  <div class="form-grid-3">
+    <div class="form-group">
+      <label>방문 상담</label>
+      <input type="number" id="f-visit" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>홈페이지</label>
+      <input type="number" id="f-web" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>외식업 공제회</label>
+      <input type="number" id="f-food" placeholder="0" min="0">
+    </div>
+  </div>
+
+  <!-- 계약·매출 -->
+  <div class="form-section">📝 계약 &amp; 매출</div>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>계약 건수</label>
+      <input type="number" id="f-contract" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>매출액 (원)</label>
+      <input type="number" id="f-sales" placeholder="0" min="0" step="10000">
+    </div>
+  </div>
+
+  <!-- Live preview -->
+  <div id="form-preview" style="margin-top:16px;padding:14px 16px;background:var(--bg);border-radius:10px;font-size:12px;color:var(--text2);display:none;border:1px solid var(--border)">
+    <div style="display:flex;gap:20px;flex-wrap:wrap">
+      <span>전화 소계 <strong id="prev-tel-grp" style="color:var(--accent)">0</strong>건</span>
+      <span>전체 총 문의 <strong id="prev-total" style="color:var(--text)">0</strong>건</span>
+      <span>전환율 <strong id="prev-rate" style="color:var(--indigo)">0</strong>%</span>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+    <button class="btn btn-primary"   onclick="saveRecord()">저장</button>
+  </div>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  DATA STORE
+//  채널: tel(전화문의) intro(소개·추가설치) visit(방문상담) web(홈페이지) food(외식공제회)
+// ══════════════════════════════════════
+const KEY = 'topsonic_v4';
+let db = [], editIdx = null;
+let mainChart = null, donutChart = null;
+
+function loadDB() {
+  try { db = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { db = []; }
+  if (!db.length) seedData();
+}
+function saveDB() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function sortDB() { db.sort((a,b) => a.year!==b.year ? a.year-b.year : a.month-b.month); }
+
+// 기존 데이터의 tel 필드를 tel+intro로 분리 (이전 버전 호환)
+// 기존 데이터엔 intro가 없으므로 tel 그대로 사용, intro=0
+function migrateRecord(d) {
+  if (d.intro === undefined) d.intro = 0;
+  return d;
+}
+
+function total(d)    { return d.tel + d.intro + d.visit + d.web + d.food; }
+function telGroup(d) { return d.tel + d.intro; } // 전화 문의 소계
+function rate(d)     { const t=total(d); return t ? +(d.contract/t*100).toFixed(2) : 0; }
+function lbl(d)      { return `${String(d.year).slice(2)}.${String(d.month).padStart(2,'0')}`; }
+
+function seedData() {
+  // 기존 데이터: tel=전화·소개 통합값 그대로 유지, intro=0으로 시작
+  // 26년부터는 분리 (tel=추가설치·소개, intro=0 → 실제로는 tel이 소개+추가설치였음)
+  // 사용자 입력값 기준: tel(전화), intro(소개+추가설치)
+  db = [
+    {year:2024,month:2, tel:47,intro:0,visit:33,web:0, food:0, contract:28,sales:91200000},
+    {year:2024,month:3, tel:62,intro:0,visit:39,web:0, food:0, contract:34,sales:164840000},
+    {year:2024,month:4, tel:87,intro:0,visit:56,web:17,food:0, contract:53,sales:156254200},
+    {year:2024,month:5, tel:103,intro:0,visit:61,web:25,food:0,contract:51,sales:213000000},
+    {year:2024,month:6, tel:75,intro:0,visit:33,web:27,food:0, contract:31,sales:244297500},
+    {year:2024,month:7, tel:84,intro:0,visit:36,web:26,food:0, contract:45,sales:183186000},
+    {year:2024,month:8, tel:92,intro:0,visit:46,web:13,food:0, contract:46,sales:214051500},
+    {year:2024,month:9, tel:71,intro:0,visit:32,web:29,food:4, contract:34,sales:177620000},
+    {year:2024,month:10,tel:87,intro:0,visit:39,web:26,food:2, contract:44,sales:null},
+    {year:2024,month:11,tel:53,intro:0,visit:42,web:24,food:0, contract:42,sales:195294500},
+    {year:2024,month:12,tel:50,intro:0,visit:28,web:14,food:0, contract:35,sales:124418000},
+    {year:2025,month:1, tel:47,intro:0,visit:19,web:15,food:0, contract:25,sales:121156000},
+    {year:2025,month:2, tel:52,intro:0,visit:27,web:11,food:0, contract:31,sales:106596000},
+    {year:2025,month:3, tel:54,intro:0,visit:36,web:20,food:0, contract:44,sales:120738000},
+    {year:2025,month:4, tel:51,intro:0,visit:27,web:11,food:0, contract:29,sales:160552000},
+    // 26년부터 tel/intro 분리: 기존 '추가설치·소개'=intro, '전화문의'=별도
+    {year:2026,month:1, tel:0,intro:8, visit:35,web:32,food:31,contract:31,sales:195677000},
+    {year:2026,month:2, tel:0,intro:11,visit:37,web:34,food:30,contract:30,sales:153431500},
+  ];
+  saveDB();
+}
+
+// ══════════════ NAV ══════════════
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('view-' + el.dataset.view).classList.add('active');
+    if (el.dataset.view === 'dashboard') renderDashboard();
+    if (el.dataset.view === 'data')      renderTable();
+  });
+});
+
+// ══════════════ DASHBOARD ══════════════
+function renderDashboard() {
+  sortDB(); db.forEach(migrateRecord);
+  if (!db.length) { document.getElementById('dash-period').textContent = '데이터 없음'; return; }
+  const f=db[0], l=db[db.length-1];
+  document.getElementById('dash-period').textContent =
+    `${f.year}.${String(f.month).padStart(2,'0')} — ${l.year}.${String(l.month).padStart(2,'0')} · ${db.length}개월`;
+  renderKPIs();
+  renderMainChart('sales');
+  renderDonut();
+  renderRecent();
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      renderMainChart(btn.dataset.chart);
+    };
+  });
+}
+
+function renderKPIs() {
+  const totSales    = db.reduce((s,d)=>s+(d.sales||0),0);
+  const totContract = db.reduce((s,d)=>s+d.contract,0);
+  const totInquiry  = db.reduce((s,d)=>s+total(d),0);
+  const avgRate     = totInquiry ? totContract/totInquiry*100 : 0;
+  const last = db[db.length-1];
+  const prev = db.length>1 ? db[db.length-2] : null;
+
+  set('kpi-sales',       totSales ? `${(totSales/100000000).toFixed(1)}억` : '—');
+  set('kpi-sales-sub',   totSales ? `${totSales.toLocaleString()}원` : '');
+  set('kpi-contract',    totContract ? `${totContract}건` : '—');
+  set('kpi-contract-sub',totInquiry  ? `총 문의 ${totInquiry}건` : '');
+  set('kpi-rate',        avgRate ? `${avgRate.toFixed(1)}%` : '—');
+  if (last) {
+    const sm = last.sales ? Math.round(last.sales/10000) : null;
+    set('kpi-latest',     sm ? `${sm.toLocaleString()}만` : '미기재');
+    set('kpi-latest-sub', `${lbl(last)} · 계약 ${last.contract}건`);
+    const badge = document.getElementById('kpi-latest-badge');
+    if (prev?.sales && last.sales) {
+      const chg = ((last.sales-prev.sales)/prev.sales*100).toFixed(1);
+      badge.style.display='inline-flex';
+      badge.textContent = `${chg>=0?'▲':'▼'} ${Math.abs(chg)}%`;
+      badge.style.background = chg>=0 ? 'rgba(10,170,138,.1)'  : 'rgba(232,56,13,.1)';
+      badge.style.color       = chg>=0 ? 'var(--teal)' : 'var(--accent)';
+    } else { badge.style.display='none'; }
+  }
+}
+
+// 채널 색상 (5개)
+const CH_COLORS = ['#e8380d','#f07030','#e8a010','#0aaa8a','#5548e0'];
+const CH_LABELS = ['전화 문의','소개·추가설치','방문상담','홈페이지','외식공제회'];
+
+const chartMeta = {
+  sales:   ['매출 추이',       '월별 매출액 변화 (만원)'],
+  inquiry: ['문의 채널 구성', '채널별 월간 문의 건수 (건)'],
+  rate:    ['계약 전환율',     '전환율(%) 및 계약 건수'],
+  yoy:     ['전년 동월 비교', '같은 월 연도별 매출 비교 (만원)'],
+};
+
+function baseOpts({ yFmt, ttFmt }={}) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{
+      legend:{ display:false },
+      tooltip:{
+        backgroundColor:'#fff', borderColor:'#e8eaf0', borderWidth:1,
+        titleColor:'#1a1d2e', bodyColor:'#4a5068', padding:12, cornerRadius:10, boxPadding:4,
+        callbacks: ttFmt ? { label:c=>` ${c.dataset.label}: ${ttFmt(c.parsed.y)}` } : {},
+      }
+    },
+    scales:{
+      x:{ grid:{color:'#f0f1f5'}, ticks:{color:'#9098b4',font:{size:10}} },
+      y:{ grid:{color:'#f0f1f5'}, ticks:{color:'#9098b4',font:{size:10},callback:yFmt||undefined}, border:{dash:[4,4]} },
+    }
+  };
+}
+
+function renderMainChart(type) {
+  const [title,sub] = chartMeta[type];
+  set('chart-title',title); set('chart-sub',sub);
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (mainChart) { mainChart.destroy(); mainChart=null; }
+  const labels = db.map(lbl);
+  let cfg;
+
+  if (type==='sales') {
+    cfg = { type:'line', data:{ labels, datasets:[{
+      label:'매출(만원)', data:db.map(d=>d.sales?Math.round(d.sales/10000):null),
+      borderColor:'#e8a010', backgroundColor:'rgba(232,160,16,.08)',
+      fill:true, tension:.35, spanGaps:true,
+      pointRadius:db.map(d=>d.year===2026?7:4),
+      pointBackgroundColor:db.map(d=>d.year===2026?'#e8380d':'#e8a010'),
+      pointBorderColor:'#fff', pointBorderWidth:2,
+    }]}, options:baseOpts({ yFmt:v=>`${Math.round(v/10000)}만`, ttFmt:v=>v!=null?`${Math.round(v).toLocaleString()}만원`:'미기재' }) };
+  }
+  else if (type==='inquiry') {
+    // 5개 채널 스택 바
+    cfg = { type:'bar', data:{ labels, datasets:[
+      { label:'전화 문의',    data:db.map(d=>d.tel),   backgroundColor:'#e8380dcc', stack:'a' },
+      { label:'소개·추가설치',data:db.map(d=>d.intro), backgroundColor:'#f07030cc', stack:'a' },
+      { label:'방문상담',     data:db.map(d=>d.visit), backgroundColor:'#e8a010cc', stack:'a' },
+      { label:'홈페이지',     data:db.map(d=>d.web),   backgroundColor:'#0aaa8acc', stack:'a' },
+      { label:'외식공제회',   data:db.map(d=>d.food),  backgroundColor:'#5548e0cc', stack:'a', borderRadius:{topLeft:4,topRight:4} },
+    ]}, options:{
+      ...baseOpts({yFmt:v=>`${v}건`}),
+      plugins:{ ...baseOpts({}).plugins, legend:{display:true,labels:{color:'#4a5068',font:{size:11},boxWidth:12,boxHeight:12}} }
+    }};
+  }
+  else if (type==='rate') {
+    cfg = { type:'bar', data:{ labels, datasets:[
+      { type:'bar',  label:'계약건수', data:db.map(d=>d.contract), backgroundColor:'rgba(85,72,224,.12)', yAxisID:'yR', borderRadius:4 },
+      { type:'line', label:'전환율(%)',data:db.map(d=>+rate(d).toFixed(1)), borderColor:'#5548e0', backgroundColor:'transparent',
+        yAxisID:'yL', tension:.3, fill:false, pointRadius:4, pointBackgroundColor:'#5548e0', pointBorderColor:'#fff', pointBorderWidth:2 },
+    ]}, options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{display:true,labels:{color:'#4a5068',font:{size:11}}}, tooltip:{...baseOpts({}).plugins.tooltip} },
+      scales:{
+        x:  {grid:{color:'#f0f1f5'},ticks:{color:'#9098b4',font:{size:10}}},
+        yL: {grid:{color:'#f0f1f5'},ticks:{color:'#9098b4',font:{size:10},callback:v=>`${v}%`},position:'left',max:55,border:{dash:[4,4]}},
+        yR: {grid:{display:false}, ticks:{color:'#9098b4',font:{size:10}},position:'right'},
+      }
+    }};
+  }
+  else if (type==='yoy') {
+    const months = [...new Set(db.map(d=>d.month))].sort((a,b)=>a-b);
+    const years  = [...new Set(db.map(d=>d.year))].sort((a,b)=>a-b);
+    const pal = ['#cdd0e0','#b0b8d4','#7b82a8','#e8a010','#0aaa8a','#e8380d'];
+    cfg = { type:'bar', data:{
+      labels:months.map(m=>`${m}월`),
+      datasets:years.map((y,i)=>({
+        label:`${y}년`,
+        data:months.map(m=>{ const r=db.find(d=>d.year===y&&d.month===m); return r?.sales?Math.round(r.sales/10000):null; }),
+        backgroundColor:pal[i%pal.length]+'cc', borderRadius:4,
+      }))
+    }, options:{
+      ...baseOpts({yFmt:v=>`${Math.round(v/10000)}만`,ttFmt:v=>v!=null?`${v.toLocaleString()}만원`:'미기재'}),
+      plugins:{...baseOpts({}).plugins,legend:{display:true,labels:{color:'#4a5068',font:{size:11}}}}
+    }};
+  }
+  mainChart = new Chart(ctx, cfg);
+}
+
+function renderDonut() {
+  if (!db.length) return;
+  const last = db[db.length-1];
+  const tot  = total(last);
+  document.getElementById('donut-label').textContent = `${last.year}년 ${last.month}월 기준 · 총 ${tot}건`;
+  const vals = [last.tel, last.intro, last.visit, last.web, last.food];
+  const ctx2 = document.getElementById('donutChart').getContext('2d');
+  if (donutChart) { donutChart.destroy(); donutChart=null; }
+  donutChart = new Chart(ctx2, {
+    type:'doughnut',
+    data:{ labels:CH_LABELS, datasets:[{ data:vals, backgroundColor:CH_COLORS, borderWidth:0, hoverOffset:6, hoverBorderWidth:3, hoverBorderColor:'#fff' }] },
+    options:{ cutout:'68%', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{
+        backgroundColor:'#fff', borderColor:'#e8eaf0', borderWidth:1,
+        titleColor:'#1a1d2e', bodyColor:'#4a5068', padding:12, cornerRadius:10,
+        callbacks:{ label:c=>`  ${c.label}: ${c.parsed}건 (${tot?Math.round(c.parsed/tot*100):0}%)` }
+      }}
+    }
+  });
+  document.getElementById('donut-legend').innerHTML = CH_LABELS.map((l,i)=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">
+      <div class="dot" style="background:${CH_COLORS[i]}"></div>
+      <div style="flex:1;font-size:12px;color:var(--text2)">${l}</div>
+      <div style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600">${vals[i]}건</div>
+      <div style="width:48px;height:4px;border-radius:3px;background:var(--border)">
+        <div style="width:${tot?vals[i]/tot*100:0}%;height:100%;background:${CH_COLORS[i]};border-radius:3px"></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);width:28px;text-align:right">${tot?Math.round(vals[i]/tot*100):0}%</div>
+    </div>
+  `).join('');
+}
+
+function renderRecent() {
+  const recent = db.slice(-3).reverse();
+  document.getElementById('recent-rows').innerHTML = recent.map(d=>{
+    const r=rate(d), tg=telGroup(d), tot=total(d);
+    const rc=r>=35?'var(--teal)':r>=25?'var(--gold)':'var(--accent)';
+    const sm=d.sales?`${Math.round(d.sales/10000).toLocaleString()}만원`:'미기재';
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="width:44px;height:44px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--accent);flex-shrink:0;line-height:1.2;text-align:center">${d.year}<br>${d.month}월</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:12px;font-weight:700">${sm}</span>
+          <span class="badge" style="background:${rc}18;color:${rc}">${r.toFixed(1)}%</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">총 ${tot}건 · 전화그룹 ${tg}건 · 계약 ${d.contract}건</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════ TABLE ══════════════
+// 데이터가 있는 기간의 모든 연-월을 그리드로 생성 (공란 포함)
+function allMonthsInRange() {
+  if (!db.length) return [];
+  const first = db[0], last = db[db.length-1];
+  const rows = [];
+  let y = first.year, m = first.month;
+  while (y < last.year || (y === last.year && m <= last.month)) {
+    rows.push({ year: y, month: m });
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return rows;
+}
+
+function renderTable() {
+  sortDB(); db.forEach(migrateRecord);
+  const tbody = document.getElementById('data-tbody');
+  if (!db.length) {
+    tbody.innerHTML='';
+    document.getElementById('data-empty').style.display='block';
+    set('data-count','총 0건');
+    return;
+  }
+  document.getElementById('data-empty').style.display='none';
+  const grid = allMonthsInRange();
+  set('data-count', `총 ${db.length}건 (${grid.length}개월 범위)`);
+
+  tbody.innerHTML = grid.map(({year, month}) => {
+    const d   = db.find(d=>d.year===year&&d.month===month);
+    const idx = d ? db.indexOf(d) : -1;
+
+    if (!d) {
+      return `<tr style="background:var(--surface2)">
+        <td style="font-weight:600;white-space:nowrap;color:var(--text)">${year}년 ${month}월</td>
+        <td colspan="8" style="color:var(--muted);font-size:11px;font-style:italic;text-align:center">데이터 없음</td>
+        <td><button class="btn btn-ghost" style="font-size:11px;color:var(--accent);padding:5px 10px;border:1px dashed var(--border2)"
+          onclick="openAddModalFor(${year},${month})">+ 입력</button></td>
+      </tr>`;
+    }
+
+    migrateRecord(d);
+    const t=total(d), r=rate(d), tg=telGroup(d);
+    const rc=r>=35?'var(--teal)':r>=25?'var(--gold)':'var(--accent)';
+    const sm=d.sales?`${Math.round(d.sales/10000).toLocaleString()}만`:`<span style="color:var(--muted)">—</span>`;
+    const introCell = d.intro > 0
+      ? `<span style="color:var(--orange)">${d.intro}</span><span style="font-size:10px;color:var(--muted);margin-left:4px">(소계 ${tg})</span>`
+      : `<span style="color:var(--muted)">—</span>`;
+
+    return `<tr>
+      <td style="font-weight:700;white-space:nowrap">${year}년 ${month}월</td>
+      <td class="num" style="color:var(--accent)">${d.tel||'—'}</td>
+      <td class="num">${introCell}</td>
+      <td class="num cell-group" style="color:var(--gold)">${d.visit||'—'}</td>
+      <td class="num" style="color:var(--teal)">${d.web||'—'}</td>
+      <td class="num" style="color:var(--indigo)">${d.food||'—'}</td>
+      <td class="num" style="font-weight:700;text-align:center">${t}</td>
+      <td class="num" style="font-weight:700;text-align:center">${d.contract}</td>
+      <td style="text-align:center"><span class="badge" style="background:${rc}14;color:${rc}">${r.toFixed(1)}%</span></td>
+      <td class="num" style="text-align:right">${sm}</td>
+      <td><div class="row-actions">
+        <button class="btn btn-ghost" onclick="openEditModal(${idx})" title="수정">✏️</button>
+        <button class="btn btn-ghost del" onclick="deleteRecord(${idx})" title="삭제">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════ MODAL ══════════════
+const ALL_FIELDS = ['year','month','tel','intro','visit','web','food','contract','sales'];
+
+['tel','intro','visit','web','food','contract'].forEach(k=>{
+  document.getElementById('f-'+k).addEventListener('input', updatePreview);
+});
+function updatePreview() {
+  const tel   = +document.getElementById('f-tel').value||0;
+  const intro = +document.getElementById('f-intro').value||0;
+  const visit = +document.getElementById('f-visit').value||0;
+  const web   = +document.getElementById('f-web').value||0;
+  const food  = +document.getElementById('f-food').value||0;
+  const con   = +document.getElementById('f-contract').value||0;
+  const tg    = tel + intro;
+  const tot   = tg + visit + web + food;
+  const prev  = document.getElementById('form-preview');
+  if (tot>0||con>0) {
+    prev.style.display='block';
+    set('prev-tel-grp', tg);
+    set('prev-total',   tot);
+    set('prev-rate',    tot?(con/tot*100).toFixed(1):0);
+  } else { prev.style.display='none'; }
+}
+
+function openAddModal() {
+  editIdx=null;
+  set('modal-title','데이터 추가');
+  ALL_FIELDS.forEach(k=>{ const el=document.getElementById('f-'+k); if(el) el.tagName==='SELECT'?el.value='':el.value=''; });
+  document.getElementById('form-preview').style.display='none';
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('f-year').focus();
+}
+
+// 공란 행 + 입력 버튼에서 호출: 년/월 미리 채워서 모달 오픈
+function openAddModalFor(year, month) {
+  openAddModal();
+  document.getElementById('f-year').value  = year;
+  document.getElementById('f-month').value = month;
+  set('modal-title', `${year}년 ${month}월 데이터 입력`);
+}
+function openEditModal(i) {
+  editIdx=i;
+  const d=db[i]; migrateRecord(d);
+  set('modal-title',`${d.year}년 ${d.month}월 수정`);
+  document.getElementById('f-year').value     = d.year;
+  document.getElementById('f-month').value    = d.month;
+  document.getElementById('f-tel').value      = d.tel;
+  document.getElementById('f-intro').value    = d.intro;
+  document.getElementById('f-visit').value    = d.visit;
+  document.getElementById('f-web').value      = d.web;
+  document.getElementById('f-food').value     = d.food;
+  document.getElementById('f-contract').value = d.contract;
+  document.getElementById('f-sales').value    = d.sales||'';
+  updatePreview();
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+document.getElementById('overlay').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+function saveRecord() {
+  const year  = parseInt(document.getElementById('f-year').value);
+  const month = parseInt(document.getElementById('f-month').value);
+  if (!year||!month) { toast('❌ 년도와 월은 필수입니다'); return; }
+  const rec = {
+    year, month,
+    tel:      +document.getElementById('f-tel').value   ||0,
+    intro:    +document.getElementById('f-intro').value ||0,
+    visit:    +document.getElementById('f-visit').value ||0,
+    web:      +document.getElementById('f-web').value   ||0,
+    food:     +document.getElementById('f-food').value  ||0,
+    contract: +document.getElementById('f-contract').value||0,
+    sales:    parseFloat(document.getElementById('f-sales').value)||null,
+  };
+  if (editIdx!==null) {
+    db[editIdx]=rec; toast(`✅ ${year}년 ${month}월 데이터가 수정되었습니다`);
+  } else {
+    const dup=db.findIndex(d=>d.year===year&&d.month===month);
+    if (dup>=0) { db[dup]=rec; toast(`✅ ${year}년 ${month}월 데이터가 업데이트되었습니다`); }
+    else        { db.push(rec); toast(`✅ ${year}년 ${month}월 데이터가 추가되었습니다`); }
+  }
+  saveDB(); closeModal();
+  if (document.getElementById('view-dashboard').classList.contains('active')) renderDashboard();
+  else renderTable();
+}
+
+function deleteRecord(i) {
+  const d=db[i];
+  if (!confirm(`${d.year}년 ${d.month}월 데이터를 삭제할까요?`)) return;
+  db.splice(i,1); saveDB(); renderTable();
+  if (document.getElementById('view-dashboard').classList.contains('active')) renderDashboard();
+  toast('🗑 삭제되었습니다');
+}
+function clearAll() {
+  if (!confirm('모든 데이터를 삭제할까요?')) return;
+  db=[]; saveDB(); renderTable(); renderDashboard(); toast('🗑 전체 삭제 완료');
+}
+
+// ══════════════ EXPORT ══════════════
+function exportCSV() {
+  if (!db.length) { toast('❌ 내보낼 데이터가 없습니다'); return; }
+  sortDB();
+  const hdr = '년도,월,전화문의,소개추가설치,방문상담,홈페이지,외식공제회,계약,매출액,총문의,전화그룹계,전환율(%)';
+  const rows = db.map(d=>[
+    d.year,d.month,d.tel,d.intro,d.visit,d.web,d.food,
+    d.contract,d.sales||'',total(d),telGroup(d),rate(d).toFixed(2)
+  ].join(','));
+  const blob=new Blob(['\uFEFF'+hdr+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`탑소닉_영업데이터_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast('⬇ CSV 파일 다운로드 시작');
+}
+
+function set(id,v){ const el=document.getElementById(id); if(el) el.innerHTML=v; }
+function toast(msg,dur=2800){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+loadDB(); renderDashboard(); renderTable();
+</script>
+</body>
+</html>
